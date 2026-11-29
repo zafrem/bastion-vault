@@ -7,7 +7,9 @@ bastion-vault is a privacy-preserving data anonymization service written in Go. 
 - **Vault-IN (Phase 1):** PII detection and multi-strategy anonymization at write time — tokenization, HMAC-SHA256, partial masking, AES-256-GCM encryption, generalization, suppression.
 - **Vault-OUT (Phase 2):** Permission-based view generation at read time — selective token resolution, inference attack detection, k-anonymity enforcement, per-field disclosure auditing.
 
-All operations are RBAC-enforced, KMS-backed, and fully audit-trailed for PIPA (Korea Personal Information Protection Act) and equivalent global frameworks.
+Operations are checked against RBAC rules, use KMS-managed keys and are written to an audit log, with PIPA (Korea Personal Information Protection Act) and similar frameworks in mind.
+
+> **Tokens are per field.** Vault works on records. It replaces each field it classifies as personal data; a free-text field that contains personal data is replaced as a whole, not rewritten around the match.
 
 ---
 
@@ -144,7 +146,7 @@ Master Key (KEK) — stored in KMS provider
 
 ### Prerequisites
 
-- Go 1.25+
+- Go 1.26+
 - Docker & Docker Compose (for the full stack)
 - `openssl` (for key generation)
 
@@ -172,8 +174,11 @@ The gRPC API is authenticated the same way as REST: send the JWT as `authorizati
 
 ```bash
 go run ./cmd/vault server
-# Listening on http://0.0.0.0:8080
+# Listening on http://0.0.0.0:8080 and gRPC :9090
 ```
+
+Sentinel uses the same default ports. To run both on one machine, set `VAULT_SERVER_HTTP_PORT=8081` and
+`VAULT_SERVER_GRPC_PORT=9095` (9091 is Tracker's metrics port).
 
 Token revocation fails closed: if the Redis revocation list can't be queried, requests get `503`. Set `auth.revocation_fail_open: true` to accept tokens in that case (not recommended).
 
@@ -322,6 +327,9 @@ Response:
 
 ### Deanonymize
 
+Decrypts `ENC:v1:` values. It leaves `TOK:` tokens unchanged: resolve those with
+[`/v1/vault/resolve-tokens`](#vault-out--resolve-tokens).
+
 ```http
 POST /v1/vault/deanonymize
 Content-Type: application/json
@@ -435,9 +443,15 @@ Selectively deanonymizes tokens for roles with explicit deanonymize rights.
 POST /v1/vault/resolve-tokens
 Content-Type: application/json
 
-{"user": {...}, "records": [...]}
+{
+  "records": [
+    {"record_id": "r1", "category": "DC-01", "tenant_id": "acme",
+     "fields": {"name": {"value": "TOK:...", "type": "token"}}}
+  ]
+}
 ```
 
+Only fields whose `type` is `token` are resolved, and the record's tenant must be the caller's.
 
 A token may be sent as anonymize returned it (`TOK:...`) or without the prefix.
 
