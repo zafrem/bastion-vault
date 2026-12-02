@@ -219,7 +219,7 @@ func TestGRPCAuth_UserContextForPhase2IsBoundToToken(t *testing.T) {
 	// A caller must not be able to claim another identity or tenant in the request body.
 	authUser := &model.User{UserID: "mia", TenantID: "acme", Department: "marketing", Role: "manager"}
 	supplied := &model.UserContext{UserID: "root", TenantID: "globex", Department: "marketing", Roles: []string{"manager"}}
-	uc := userCtxFromAuth(authUser, supplied)
+	uc := userCtxFromAuth(authUser, supplied, nil)
 	if uc.UserID != "mia" || uc.TenantID != "acme" {
 		t.Errorf("identity not bound to token: %+v", uc)
 	}

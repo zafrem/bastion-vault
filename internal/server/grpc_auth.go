@@ -92,6 +92,14 @@ func (g *GRPCServer) caller(ctx context.Context) (*model.User, error) {
 	return u, nil
 }
 
+// delegatingRoles are the token roles allowed to name the user they act for (auth.delegating_roles).
+func (g *GRPCServer) delegatingRoles() []string {
+	if g.auth == nil {
+		return nil
+	}
+	return g.auth.cfg.Auth.DelegatingRoles
+}
+
 // authTenant is the tenant the token was issued for ("default" when the claim is absent).
 func authTenant(u *model.User) string {
 	if u.TenantID == "" {

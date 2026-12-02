@@ -277,7 +277,7 @@ func (g *GRPCServer) applyPermissions(ctx context.Context, dec func(any) error, 
 			return nil, err
 		}
 		if user != nil {
-			r.User = userCtxFromAuth(user, r.User) // tenant and user ID come from the token
+			r.User = userCtxFromAuth(user, r.User, g.delegatingRoles()) // tenant and user ID come from the token
 		}
 		if g.processor == nil {
 			return nil, errPhase2NotConfigured
@@ -309,7 +309,7 @@ func (g *GRPCServer) resolveTokens(ctx context.Context, dec func(any) error, int
 			return nil, err
 		}
 		if user != nil {
-			r.User = userCtxFromAuth(user, r.User)
+			r.User = userCtxFromAuth(user, r.User, g.delegatingRoles())
 		}
 		if g.processor == nil {
 			return nil, errPhase2NotConfigured
@@ -338,7 +338,7 @@ func (g *GRPCServer) detectInference(ctx context.Context, dec func(any) error, i
 			return nil, err
 		}
 		if user != nil {
-			r.User = userCtxFromAuth(user, r.User)
+			r.User = userCtxFromAuth(user, r.User, g.delegatingRoles())
 		}
 		if g.processor == nil {
 			return nil, errPhase2NotConfigured

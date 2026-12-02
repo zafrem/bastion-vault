@@ -101,6 +101,10 @@ type AuthConfig struct {
 	// cannot be queried. Default false (fail closed): a Redis outage must not
 	// re-enable revoked tokens.
 	RevocationFailOpen bool `mapstructure:"revocation_fail_open"`
+	// DelegatingRoles lists token roles (the "role" claim) that may act for another user: a request from one
+	// of them may name the department and roles of the user it serves. Empty by default, so that who a caller
+	// is comes only from its signed token. List only the roles of trusted services.
+	DelegatingRoles []string `mapstructure:"delegating_roles"`
 }
 
 // minJWTSecretLen is the minimum HMAC key length accepted (matches HS256's 256-bit key).
@@ -225,6 +229,7 @@ func Load(cfgFile string) (*Config, error) {
 	v.SetDefault("auth.jwt_issuer", "bastion")
 	v.SetDefault("auth.skip_auth", false)
 	v.SetDefault("auth.revocation_fail_open", false)
+	v.SetDefault("auth.delegating_roles", []string{})
 	v.SetDefault("kms.provider", "local")
 	v.SetDefault("kms.dek_cache_ttl", 5*time.Minute)
 	v.SetDefault("kms.local.key_dir", "./keys")

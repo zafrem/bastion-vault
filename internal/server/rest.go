@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -831,10 +833,12 @@ func (s *Server) handleAuditLog(w http.ResponseWriter, r *http.Request) {
 
 // ---------- Phase 2 (Vault-OUT) handlers ----------
 
-// userCtxFromAuth materialises a *model.UserContext from the authenticated request
-// context, layering on whatever the request body explicitly supplied (department,
-// roles, slice). The tenant_id is always taken from the auth context for safety.
-func userCtxFromAuth(authUser *model.User, supplied *model.UserContext) *model.UserContext {
+// userCtxFromAuth materialises a *model.UserContext for the authenticated caller. Who the caller is, and so
+// what it may see or resolve, comes from its signed token: user, tenant, department and role are never taken from
+// the request body. The one exception is a caller whose token role is in delegating, such as a trusted
+// orchestrator serving an end user, which may name that user's department and roles. Even then the user ID and
+// tenant stay the token's.
+func userCtxFromAuth(authUser *model.User, supplied *model.UserContext, delegating []string) *model.UserContext {
 	uc := &model.UserContext{
 		UserID:     authUser.UserID,
 		TenantID:   authUser.TenantID,
@@ -844,17 +848,24 @@ func userCtxFromAuth(authUser *model.User, supplied *model.UserContext) *model.U
 	if uc.UserID == "" {
 		uc.UserID = authUser.ID
 	}
-	if supplied != nil {
-		if supplied.Department != "" {
-			uc.Department = supplied.Department
-		}
-		if len(supplied.Roles) > 0 {
-			uc.Roles = supplied.Roles
-		}
-		uc.AllowedCategories = supplied.AllowedCategories
-		uc.AccessLevel = supplied.AccessLevel
-		uc.Slice = supplied.Slice
+	if supplied == nil {
+		return uc
 	}
+	if !slices.Contains(delegating, authUser.Role) {
+		if supplied.Department != "" && supplied.Department != uc.Department || len(supplied.Roles) > 0 && !slices.Equal(supplied.Roles, uc.Roles) {
+			log.Printf("auth: %s asked to act as department %q roles %q but its token says %q and %q; using the token", logSafe(uc.UserID), logSafe(supplied.Department), logSafe(strings.Join(supplied.Roles, ",")), logSafe(uc.Department), logSafe(authUser.Role))
+		}
+		return uc
+	}
+	if supplied.Department != "" {
+		uc.Department = supplied.Department
+	}
+	if len(supplied.Roles) > 0 {
+		uc.Roles = supplied.Roles
+	}
+	uc.AllowedCategories = supplied.AllowedCategories
+	uc.AccessLevel = supplied.AccessLevel
+	uc.Slice = supplied.Slice
 	return uc
 }
 
@@ -882,7 +893,7 @@ func (s *Server) handleApplyPermissions(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	uc := userCtxFromAuth(user, body.User)
+	uc := userCtxFromAuth(user, body.User, s.cfg.Auth.DelegatingRoles)
 	body.Query.Category = body.Category
 
 	resp, err := s.processor.ApplyPermissions(r.Context(), output.ProcessRequest{
@@ -921,7 +932,7 @@ func (s *Server) handleResolveTokens(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	uc := userCtxFromAuth(user, body.User)
+	uc := userCtxFromAuth(user, body.User, s.cfg.Auth.DelegatingRoles)
 
 	// Per-record deanonymize check (use the first record's category as the gate;
 	// mixed-category batches should be split by the caller).
@@ -971,7 +982,7 @@ func (s *Server) handleVerifyAccess(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	uc := userCtxFromAuth(user, nil)
+	uc := userCtxFromAuth(user, nil, s.cfg.Auth.DelegatingRoles)
 	decision, err := s.processor.VerifyAccess(r.Context(), uc, body.Category)
 	if err != nil {
 		jsonError(w, err.Error(), http.StatusInternalServerError)
@@ -1059,7 +1070,7 @@ func (s *Server) handleDetectInference(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	uc := userCtxFromAuth(user, nil)
+	uc := userCtxFromAuth(user, nil, s.cfg.Auth.DelegatingRoles)
 	risk, err := s.processor.InferenceDetector().Detect(r.Context(), uc, output.QueryParams{
 		Category:            body.Category,
 		Filters:             body.Filters,
@@ -1097,7 +1108,7 @@ func (s *Server) handleProcess(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	uc := userCtxFromAuth(user, body.User)
+	uc := userCtxFromAuth(user, body.User, s.cfg.Auth.DelegatingRoles)
 	body.Query.Category = body.Category
 
 	resp, err := s.processor.Process(r.Context(), output.ProcessRequest{

@@ -180,6 +180,8 @@ go run ./cmd/vault server
 Sentinel uses the same default ports. To run both on one machine, set `VAULT_SERVER_HTTP_PORT=8081` and
 `VAULT_SERVER_GRPC_PORT=9095` (9091 is Tracker's metrics port).
 
+**Who the caller is.** Role and department come from the signed token on every endpoint. A `user` object in a Phase 2 request body (`apply-permissions`, `resolve-tokens`, `process`) cannot change them; Vault logs the attempt and uses the token. A service that acts for end users lists its own token role in `auth.delegating_roles`; it may then name the user's department and roles, but never the user ID or tenant.
+
 Token revocation fails closed: if the Redis revocation list can't be queried, requests get `503`. Set `auth.revocation_fail_open: true` to accept tokens in that case (not recommended).
 
 ### 4. Run with Docker Compose
@@ -531,6 +533,7 @@ Key settings:
 | `token_store.driver` | `VAULT_TOKEN_STORE_DRIVER` | `memory` | `memory` / `postgres` / `sqlite` (see [Token store](#token-store)) |
 | `token_store.dsn` | `VAULT_TOKEN_STORE_DSN` | — | Postgres DSN, or SQLite file path (`vault-tokens.db`) |
 | `token_store.allow_legacy_plaintext` | `VAULT_TOKEN_STORE_ALLOW_LEGACY_PLAINTEXT` | `false` | Read rows stored unencrypted by older versions and re-encrypt them |
+| `auth.delegating_roles` | `VAULT_AUTH_DELEGATING_ROLES` | none | Token roles of trusted services (for example an orchestrator) that may name the department and roles of the user they act for on the Phase 2 endpoints. For every other caller these come from the token and a `user` object in the body is ignored |
 | `opa.policy_dir` | `VAULT_OPA_POLICY_DIR` | `./policies` | Rego policy directory |
 | `audit.output_dir` | `VAULT_AUDIT_OUTPUT_DIR` | `./audit-logs` | Audit log output dir |
 | `audit.signing_enabled` | `VAULT_AUDIT_SIGNING_ENABLED` | `true` | Sign audit entries |
