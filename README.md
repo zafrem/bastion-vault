@@ -774,3 +774,7 @@ The deployment includes:
 ## License
 
 See [LICENSE](LICENSE).
+
+---
+
+References: [Multi-Tenancy](https://codeforlife.dev/bastion-rag-2-vault-multi-tenancy/) ([KO](https://codeforlife.dev/bastion-rag-2-vault-%eb%a9%80%ed%8b%b0%ed%85%8c%eb%84%8c%ec%8b%9c/)) · [Deterministic De-identification](https://codeforlife.dev/bastion-rag-2-vault-de-identification/) ([KO](https://codeforlife.dev/bastion-rag-2-vault-%ea%b2%b0%ec%a0%95%ec%a0%81-%eb%b9%84%ec%8b%9d%eb%b3%84%ed%99%94/)) · [Bastion-RAG](https://codeforlife.dev/bastion-project-security-rag/) · [codeforlife.dev](https://codeforlife.dev/)
